@@ -17,6 +17,9 @@ text = text.replace('applicationId = "dev.libreon.app"', 'applicationId = "ru.vo
 text = text.replace('versionCode = 12', 'versionCode = 1')
 text = text.replace('versionName = "1.0.1"', 'versionName = "1.0.0-vova"')
 text = text.replace('include("arm64-v8a", "x86_64")', 'include("arm64-v8a")')
+# LibreOffice runtime ships liboopdf.so through both office and PDF engine modules.
+# Keep one identical ARM64 copy when Android merges the app native libraries.
+text = text.replace('packaging { jniLibs { useLegacyPackaging = true } }', 'packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "**/liboopdf.so" } }')
 app_gradle.write_text(text)
 
 pdf_gradle = root / "engine-pdf/build.gradle.kts"
