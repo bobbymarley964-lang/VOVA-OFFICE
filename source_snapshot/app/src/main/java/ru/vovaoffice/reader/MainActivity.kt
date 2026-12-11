@@ -50,6 +50,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
             setBackgroundColor(Color.rgb(12, 24, 48))
+            alpha = 1f
         }
         val mark = TextView(this).apply {
             text = "VO"
@@ -57,8 +58,18 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             textSize = 42f
             typeface = Typeface.DEFAULT_BOLD
-            setBackgroundColor(Color.rgb(34, 91, 160))
-            elevation = dp(8).toFloat()
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(28).toFloat()
+                colors = intArrayOf(Color.rgb(58, 137, 226), Color.rgb(22, 65, 130))
+                orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                setStroke(dp(1), Color.rgb(120, 180, 245))
+            }
+            elevation = dp(12).toFloat()
+            alpha = 0f
+            scaleX = 0.55f
+            scaleY = 0.55f
+            rotation = -12f
         }
         splash.addView(mark, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
             bottomMargin = dp(22)
@@ -70,6 +81,8 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.12f
             gravity = android.view.Gravity.CENTER
+            alpha = 0f
+            translationY = dp(16).toFloat()
         }
         splash.addView(name)
         val tagline = TextView(this).apply {
@@ -78,10 +91,32 @@ class MainActivity : Activity() {
             textSize = 14f
             gravity = android.view.Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
+            alpha = 0f
+            translationY = dp(12).toFloat()
         }
         splash.addView(tagline)
         setContentView(splash)
-        Handler(Looper.getMainLooper()).postDelayed({ buildUi() }, 1400)
+
+        mark.animate()
+            .alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
+            .setDuration(650)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
+            .withEndAction {
+                mark.animate().scaleX(1.045f).scaleY(1.045f).setDuration(650)
+                    .withEndAction {
+                        mark.animate().scaleX(1f).scaleY(1f).setDuration(650).start()
+                    }.start()
+            }.start()
+        name.animate().alpha(1f).translationY(0f).setStartDelay(280)
+            .setDuration(550).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        tagline.animate().alpha(1f).translationY(0f).setStartDelay(480)
+            .setDuration(550).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            splash.animate().alpha(0f).setDuration(260)
+                .withEndAction { buildUi() }
+                .start()
+        }, 1900)
     }
 
     private fun buildUi() {
