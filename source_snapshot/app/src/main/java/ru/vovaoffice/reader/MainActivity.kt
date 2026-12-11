@@ -132,22 +132,27 @@ class MainActivity : Activity() {
     /** Local vector silhouette: the outline is traced with a blue glow, entirely offline. */
     private inner class SakhalinView(context: Context) : android.view.View(context) {
         private var trace = 0f
+        // Asymmetric north-to-south outline of Sakhalin, drawn locally (no network assets).
         private val islandPath = android.graphics.Path().apply {
-            moveTo(520f, 20f)
-            cubicTo(610f, 70f, 650f, 150f, 625f, 255f)
-            cubicTo(610f, 345f, 690f, 420f, 665f, 520f)
-            cubicTo(645f, 610f, 700f, 700f, 660f, 810f)
-            cubicTo(635f, 900f, 675f, 990f, 625f, 1090f)
-            cubicTo(585f, 1185f, 620f, 1280f, 555f, 1370f)
-            cubicTo(515f, 1445f, 500f, 1575f, 435f, 1690f)
-            cubicTo(390f, 1760f, 335f, 1780f, 300f, 1720f)
-            cubicTo(270f, 1665f, 315f, 1575f, 325f, 1490f)
-            cubicTo(340f, 1380f, 275f, 1295f, 305f, 1195f)
-            cubicTo(330f, 1100f, 260f, 1010f, 295f, 910f)
-            cubicTo(325f, 815f, 265f, 730f, 300f, 630f)
-            cubicTo(330f, 530f, 275f, 435f, 325f, 345f)
-            cubicTo(365f, 265f, 355f, 185f, 405f, 110f)
-            cubicTo(445f, 50f, 480f, 20f, 520f, 20f)
+            moveTo(470f, 18f)
+            cubicTo(545f, 34f, 600f, 92f, 612f, 170f)
+            cubicTo(626f, 250f, 586f, 315f, 604f, 385f)
+            cubicTo(624f, 455f, 660f, 505f, 632f, 585f)
+            cubicTo(612f, 650f, 565f, 690f, 575f, 765f)
+            cubicTo(586f, 835f, 626f, 900f, 590f, 978f)
+            cubicTo(566f, 1030f, 520f, 1060f, 535f, 1135f)
+            cubicTo(552f, 1220f, 620f, 1270f, 580f, 1355f)
+            cubicTo(550f, 1420f, 482f, 1450f, 490f, 1525f)
+            cubicTo(500f, 1605f, 465f, 1700f, 405f, 1770f)
+            cubicTo(370f, 1810f, 322f, 1768f, 315f, 1708f)
+            cubicTo(305f, 1630f, 350f, 1560f, 344f, 1488f)
+            cubicTo(338f, 1410f, 285f, 1350f, 300f, 1270f)
+            cubicTo(315f, 1190f, 365f, 1140f, 348f, 1060f)
+            cubicTo(332f, 980f, 270f, 920f, 292f, 835f)
+            cubicTo(312f, 760f, 360f, 710f, 340f, 630f)
+            cubicTo(322f, 555f, 270f, 495f, 292f, 415f)
+            cubicTo(312f, 340f, 360f, 292f, 348f, 215f)
+            cubicTo(338f, 130f, 390f, 48f, 470f, 18f)
             close()
         }
         private val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -397,6 +402,7 @@ class MainActivity : Activity() {
         pageZoom = 1f
         pageContainer.scaleX = 1f
         pageContainer.scaleY = 1f
+        pageContainer.translationX = 0f
         pageContainer.pivotX = pageContainer.width / 2f
         pageContainer.pivotY = 0f
         pageContainer.requestLayout()
@@ -422,12 +428,49 @@ class MainActivity : Activity() {
                     lp.height = (pageBaseHeight * pageZoom).toInt()
                     pageContainer.layoutParams = lp
                 }
+                if (pageZoom <= 1.01f) pageContainer.translationX = 0f
                 return true
             }
         })
+
+        // At enlarged zoom, a one-finger horizontal drag pans the page left/right.
+        // Vertical movement remains available to the ScrollView for moving through pages.
+        var downX = 0f
+        var downY = 0f
+        var startTranslationX = 0f
+        var draggingHorizontally = false
         scroll.setOnTouchListener { _, event ->
-            pageScaleDetector?.onTouchEvent(event)
-            event.pointerCount > 1
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    startTranslationX = pageContainer.translationX
+                    draggingHorizontally = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (pageZoom > 1.01f && event.pointerCount == 1) {
+                        val dx = event.x - downX
+                        val dy = event.y - downY
+                        if (!draggingHorizontally && kotlin.math.abs(dx) > dp(8) &&
+                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f) {
+                            draggingHorizontally = true
+                        }
+                        if (draggingHorizontally) {
+                            val maxPan = scroll.width * (pageZoom - 1f) / 2f
+                            pageContainer.translationX = (startTranslationX + dx)
+                                .coerceIn(-maxPan, maxPan)
+                            true
+                        } else false
+                    } else false
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val wasDragging = draggingHorizontally
+                    draggingHorizontally = false
+                    wasDragging
+                }
+                else -> false
+            }
         }
     }
     private fun cutText() {
