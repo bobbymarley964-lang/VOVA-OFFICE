@@ -55,18 +55,24 @@ class MainActivity : Activity() {
         val splash = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
-            setBackgroundColor(Color.rgb(12, 24, 48))
+            setBackgroundColor(Color.rgb(8, 18, 42))
             alpha = 1f
         }
+
+        val island = SakhalinView(this)
+        splash.addView(island, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(218)
+        ).apply { bottomMargin = dp(4) })
+
         val mark = TextView(this).apply {
             text = "VO"
             gravity = android.view.Gravity.CENTER
             setTextColor(Color.WHITE)
-            textSize = 42f
+            textSize = 38f
             typeface = Typeface.DEFAULT_BOLD
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(28).toFloat()
+                cornerRadius = dp(25).toFloat()
                 colors = intArrayOf(Color.rgb(58, 137, 226), Color.rgb(22, 65, 130))
                 orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
                 setStroke(dp(1), Color.rgb(120, 180, 245))
@@ -77,13 +83,14 @@ class MainActivity : Activity() {
             scaleY = 0.55f
             rotation = -12f
         }
-        splash.addView(mark, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
-            bottomMargin = dp(22)
+        splash.addView(mark, LinearLayout.LayoutParams(dp(96), dp(96)).apply {
+            bottomMargin = dp(16)
         })
+
         val name = TextView(this).apply {
             text = "ВОВА ОФИС"
             setTextColor(Color.WHITE)
-            textSize = 25f
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.12f
             gravity = android.view.Gravity.CENTER
@@ -91,38 +98,112 @@ class MainActivity : Activity() {
             translationY = dp(16).toFloat()
         }
         splash.addView(name)
+
         val tagline = TextView(this).apply {
-            text = "Работа с документами"
+            text = "Работа с документами • Сахалин"
             setTextColor(Color.rgb(160, 190, 225))
-            textSize = 14f
+            textSize = 13f
             gravity = android.view.Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(7), 0, 0)
             alpha = 0f
             translationY = dp(12).toFloat()
         }
         splash.addView(tagline)
         setContentView(splash)
 
+        island.startAnimation()
         mark.animate()
             .alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
-            .setDuration(650)
-            .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
-            .withEndAction {
-                mark.animate().scaleX(1.045f).scaleY(1.045f).setDuration(650)
-                    .withEndAction {
-                        mark.animate().scaleX(1f).scaleY(1f).setDuration(650).start()
-                    }.start()
-            }.start()
-        name.animate().alpha(1f).translationY(0f).setStartDelay(280)
-            .setDuration(550).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        tagline.animate().alpha(1f).translationY(0f).setStartDelay(480)
-            .setDuration(550).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            .setStartDelay(780).setDuration(620)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.15f))
+            .start()
+        name.animate().alpha(1f).translationY(0f).setStartDelay(1050)
+            .setDuration(560).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        tagline.animate().alpha(1f).translationY(0f).setStartDelay(1250)
+            .setDuration(500).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
 
         Handler(Looper.getMainLooper()).postDelayed({
-            splash.animate().alpha(0f).setDuration(260)
+            splash.animate().alpha(0f).setDuration(280)
                 .withEndAction { buildUi() }
                 .start()
-        }, 1900)
+        }, 3000)
+    }
+
+    /** Local vector silhouette: the outline is traced with a blue glow, entirely offline. */
+    private inner class SakhalinView(context: Context) : android.view.View(context) {
+        private var trace = 0f
+        private val islandPath = android.graphics.Path().apply {
+            moveTo(520f, 20f)
+            cubicTo(610f, 70f, 650f, 150f, 625f, 255f)
+            cubicTo(610f, 345f, 690f, 420f, 665f, 520f)
+            cubicTo(645f, 610f, 700f, 700f, 660f, 810f)
+            cubicTo(635f, 900f, 675f, 990f, 625f, 1090f)
+            cubicTo(585f, 1185f, 620f, 1280f, 555f, 1370f)
+            cubicTo(515f, 1445f, 500f, 1575f, 435f, 1690f)
+            cubicTo(390f, 1760f, 335f, 1780f, 300f, 1720f)
+            cubicTo(270f, 1665f, 315f, 1575f, 325f, 1490f)
+            cubicTo(340f, 1380f, 275f, 1295f, 305f, 1195f)
+            cubicTo(330f, 1100f, 260f, 1010f, 295f, 910f)
+            cubicTo(325f, 815f, 265f, 730f, 300f, 630f)
+            cubicTo(330f, 530f, 275f, 435f, 325f, 345f)
+            cubicTo(365f, 265f, 355f, 185f, 405f, 110f)
+            cubicTo(445f, 50f, 480f, 20f, 520f, 20f)
+            close()
+        }
+        private val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+            color = Color.rgb(24, 93, 164)
+            alpha = 105
+        }
+        private val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 34f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            color = Color.rgb(30, 145, 255)
+            alpha = 70
+            maskFilter = android.graphics.BlurMaskFilter(22f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        private val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 11f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+            color = Color.rgb(111, 196, 255)
+        }
+
+        fun startAnimation() {
+            android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1750
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener {
+                    trace = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+            animate().scaleX(1.045f).scaleY(1.045f).setDuration(2100)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val scale = minOf(width / 1000f, height / 1800f) * 0.82f
+            canvas.save()
+            canvas.translate((width - 1000f * scale) / 2f, (height - 1800f * scale) / 2f)
+            canvas.scale(scale, scale)
+
+            canvas.drawPath(islandPath, fillPaint)
+
+            val measure = android.graphics.PathMeasure(islandPath, false)
+            val partial = android.graphics.Path()
+            measure.getSegment(0f, measure.length * trace, partial, true)
+            if (trace > 0f) {
+                canvas.drawPath(partial, glowPaint)
+                canvas.drawPath(partial, linePaint)
+            }
+            canvas.restore()
+        }
     }
 
     private fun buildUi() {
