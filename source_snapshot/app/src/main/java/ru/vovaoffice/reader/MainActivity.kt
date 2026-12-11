@@ -12,6 +12,7 @@ import android.view.ScaleGestureDetector
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -20,6 +21,8 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
+import android.text.TextPaint
+import android.text.StaticLayout
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.apache.poi.ss.usermodel.WorkbookFactory
 import org.apache.poi.ss.usermodel.Workbook
@@ -34,6 +37,8 @@ class MainActivity : Activity() {
     private val saveCode = 702
     private var pendingSaveText: String = ""
     private var zoomTextSize = 16f
+    private var pageZoom = 1f
+    private var pageBaseHeight = 0
     private var currentUri: Uri? = null
     private var currentName: String = ""
     private var currentType: String = ""
@@ -142,7 +147,20 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(10))
         }
         val open = Button(this).apply {
-            text = "ОТКРЫТЬ ФАЙЛ"
+            text = "▣   ОТКРЫТЬ ФАЙЛ"
+            contentDescription = "Открыть файл"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(0, 112, 220))
+            isAllCaps = false
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.WHITE, Color.rgb(226, 234, 245))
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(190, 204, 222))
+            }
+            elevation = dp(2).toFloat()
             setOnClickListener {
                 val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -167,6 +185,7 @@ class MainActivity : Activity() {
             text = symbol
             contentDescription = description
             textSize = 23f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setTextColor(Color.rgb(0, 112, 220))
             isAllCaps = false
             background = android.graphics.drawable.GradientDrawable(
@@ -221,6 +240,7 @@ class MainActivity : Activity() {
             clipToPadding = false
             addView(pageContainer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        installPageZoom(scroll)
         root.addView(title)
         root.addView(subtitle)
         root.addView(open, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
@@ -249,34 +269,39 @@ class MainActivity : Activity() {
         page.isVerticalScrollBarEnabled = true
         page.elevation = dp(3).toFloat()
         page.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) editor = page }
-        val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            override fun onScale(detector: ScaleGestureDetector): Boolean {
-                zoomTextSize = (zoomTextSize * detector.scaleFactor).coerceIn(11f, 32f)
-                pageEditors.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, zoomTextSize) }
-                return true
-            }
-        })
-        page.setOnTouchListener { _, event ->
-            detector.onTouchEvent(event)
-            false
-        }
+        // Pinch is handled by the document canvas, so the whole page is zoomed.
     }
 
     private fun setDocumentPages(fullText: String) {
         pageContainer.removeAllViews()
         pageEditors.clear()
-        val paragraphs = fullText.split("\n")
-        val pages = mutableListOf<String>()
-        var current = StringBuilder()
-        paragraphs.forEach { paragraph ->
-            if (current.isNotEmpty() && current.length + paragraph.length + 1 > 1700) {
-                pages.add(current.toString())
-                current = StringBuilder()
-            }
-            if (current.isNotEmpty()) current.append('\n')
-            current.append(paragraph)
+
+        // Split at rendered line boundaries to keep text inside the visible page area.
+        // This is a visual fit for extracted text, not the original Word pagination.
+        val pageWidth = (resources.displayMetrics.widthPixels - dp(16 * 2 + 20 + 4 + 68)).coerceAtLeast(dp(180))
+        val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
+            typeface = Typeface.DEFAULT
         }
-        if (current.isNotEmpty() || pages.isEmpty()) pages.add(current.toString())
+        val layout = StaticLayout.Builder.obtain(fullText, 0, fullText.length, paint, pageWidth)
+            .setIncludePad(true)
+            .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY)
+            .build()
+        val contentHeight = dp(650 - 84)
+        val linesPerPage = (contentHeight / layout.lineHeight.coerceAtLeast(1)).coerceAtLeast(1)
+        val pages = mutableListOf<String>()
+        var start = 0
+        var line = 0
+        while (line < layout.lineCount) {
+            val lastLine = minOf(line + linesPerPage - 1, layout.lineCount - 1)
+            var end = layout.getLineEnd(lastLine).coerceAtLeast(start)
+            if (end <= start) end = minOf(start + 1, fullText.length)
+            pages.add(fullText.substring(start, end))
+            start = end
+            line = lastLine + 1
+        }
+        if (pages.isEmpty()) pages.add("")
+
         pages.forEachIndexed { index, pageText ->
             val page = EditText(this)
             page.setText(pageText)
@@ -286,8 +311,37 @@ class MainActivity : Activity() {
             pageContainer.addView(page, pageLayoutParams())
         }
         editor = pageEditors.first()
+        pageZoom = 1f
+        pageContainer.scaleX = 1f
+        pageContainer.scaleY = 1f
+        pageContainer.pivotX = pageContainer.width / 2f
+        pageContainer.pivotY = 0f
+        pageContainer.requestLayout()
     }
 
+    private fun installPageZoom(scroll: ScrollView) {
+        pageBaseHeight = 0
+        val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                pageZoom = (pageZoom * detector.scaleFactor).coerceIn(0.65f, 2.2f)
+                pageContainer.scaleX = pageZoom
+                pageContainer.scaleY = pageZoom
+                pageContainer.pivotX = pageContainer.width / 2f
+                pageContainer.pivotY = 0f
+                val lp = pageContainer.layoutParams
+                if (pageBaseHeight == 0) pageBaseHeight = pageContainer.height
+                if (pageBaseHeight > 0) {
+                    lp.height = (pageBaseHeight * pageZoom).toInt()
+                    pageContainer.layoutParams = lp
+                }
+                return true
+            }
+        })
+        scroll.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            event.pointerCount > 1
+        }
+    }
     private fun cutText() {
         val start = editor.selectionStart.coerceAtLeast(0)
         val end = editor.selectionEnd.coerceAtLeast(0)
