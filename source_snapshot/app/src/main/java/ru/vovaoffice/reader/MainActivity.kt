@@ -437,6 +437,12 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            android.view.MotionEvent.ACTION_POINTER_UP -> {
+                panDownX = event.rawX
+                panDownY = event.rawY
+                panStartTranslationX = if (::pageContainer.isInitialized) pageContainer.translationX else 0f
+                isPanningPage = false
+            }
             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                 val wasPanning = isPanningPage
                 isPanningPage = false
