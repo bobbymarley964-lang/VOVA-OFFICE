@@ -27,6 +27,8 @@ import org.apache.poi.ss.usermodel.DataFormatter
 
 class MainActivity : Activity() {
     private lateinit var editor: EditText
+    private lateinit var pageContainer: LinearLayout
+    private val pageEditors = mutableListOf<EditText>()
     private lateinit var status: TextView
     private val pickCode = 701
     private val saveCode = 702
@@ -93,9 +95,13 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(16, 24, 40))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f)
             typeface = Typeface.DEFAULT_BOLD
+            gravity = android.view.Gravity.CENTER
+            textAlignment = TextView.TEXT_ALIGNMENT_CENTER
         }
         val subtitle = TextView(this).apply {
             text = "Редактор Word и Excel • Fold Edition"
+            gravity = android.view.Gravity.CENTER
+            textAlignment = TextView.TEXT_ALIGNMENT_CENTER
             setTextColor(Color.DKGRAY)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(0, dp(4), 0, dp(10))
@@ -117,31 +123,32 @@ class MainActivity : Activity() {
                 startActivityForResult(i, pickCode)
             }
         }
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val cut = Button(this).apply {
-            text = "✂"
-            contentDescription = "Вырезать"
-            textSize = 22f
-            setOnClickListener { cutText() }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(4), dp(3), dp(4), dp(3))
         }
-        val copy = Button(this).apply {
-            text = "▢"
-            contentDescription = "Копировать"
-            textSize = 22f
-            setOnClickListener { copyText() }
+        fun iosButton(symbol: String, description: String, action: () -> Unit) = Button(this).apply {
+            text = symbol
+            contentDescription = description
+            textSize = 23f
+            setTextColor(Color.rgb(0, 112, 220))
+            isAllCaps = false
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.WHITE, Color.rgb(226, 234, 245))
+            ).apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setStroke(dp(1), Color.rgb(190, 204, 222))
+            }
+            elevation = dp(2).toFloat()
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { action() }
         }
-        val paste = Button(this).apply {
-            text = "▤"
-            contentDescription = "Вставить"
-            textSize = 22f
-            setOnClickListener { pasteText() }
-        }
-        val save = Button(this).apply {
-            text = "💾"
-            contentDescription = "Сохранить копию"
-            textSize = 20f
-            setOnClickListener { saveDocument() }
-        }
+        val cut = iosButton("✂", "Вырезать") { cutText() }
+        val copy = iosButton("▢", "Копировать") { copyText() }
+        val paste = iosButton("▤", "Вставить") { pasteText() }
+        val save = iosButton("↓", "Сохранить копию") { saveDocument() }
         actions.addView(cut, LinearLayout.LayoutParams(0, dp(48), 1f))
         actions.addView(copy, LinearLayout.LayoutParams(0, dp(48), 1f))
         actions.addView(paste, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -164,22 +171,20 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = true
             setText("Текст документа появится здесь.\n\nНажми «ОТКРЫТЬ ФАЙЛ», чтобы начать.")
         }
-        val zoomDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            override fun onScale(detector: ScaleGestureDetector): Boolean {
-                zoomTextSize = (zoomTextSize * detector.scaleFactor).coerceIn(11f, 32f)
-                editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, zoomTextSize)
-                return true
-            }
-        })
-        editor.setOnTouchListener { _, event ->
-            zoomDetector.onTouchEvent(event)
-            false
+        pageContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(dp(10), dp(12), dp(10), dp(20))
         }
+        pageEditors.clear()
+        pageEditors.add(editor)
+        pageContainer.addView(editor, pageLayoutParams())
+        configurePageEditor(editor)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.rgb(231, 235, 242))
+            setBackgroundColor(Color.rgb(218, 224, 234))
             clipToPadding = false
-            addView(editor, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(pageContainer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         root.addView(title)
         root.addView(subtitle)
@@ -190,6 +195,63 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+
+
+    private fun pageLayoutParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(650)).apply {
+            setMargins(dp(2), dp(8), dp(2), dp(18))
+        }
+
+    private fun configurePageEditor(page: EditText) {
+        page.setTextColor(Color.rgb(25, 35, 50))
+        page.setTextSize(TypedValue.COMPLEX_UNIT_SP, zoomTextSize)
+        page.setPadding(dp(34), dp(42), dp(34), dp(42))
+        page.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+        page.setBackgroundColor(Color.WHITE)
+        page.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        page.isVerticalScrollBarEnabled = true
+        page.elevation = dp(3).toFloat()
+        page.setOnFocusChangeListener { _, hasFocus -> if (hasFocus) editor = page }
+        val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                zoomTextSize = (zoomTextSize * detector.scaleFactor).coerceIn(11f, 32f)
+                pageEditors.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, zoomTextSize) }
+                return true
+            }
+        })
+        page.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            false
+        }
+    }
+
+    private fun setDocumentPages(fullText: String) {
+        pageContainer.removeAllViews()
+        pageEditors.clear()
+        val paragraphs = fullText.split("\n")
+        val pages = mutableListOf<String>()
+        var current = StringBuilder()
+        paragraphs.forEach { paragraph ->
+            if (current.isNotEmpty() && current.length + paragraph.length + 1 > 1700) {
+                pages.add(current.toString())
+                current = StringBuilder()
+            }
+            if (current.isNotEmpty()) current.append('\n')
+            current.append(paragraph)
+        }
+        if (current.isNotEmpty() || pages.isEmpty()) pages.add(current.toString())
+        pages.forEachIndexed { index, pageText ->
+            val page = EditText(this)
+            page.setText(pageText)
+            configurePageEditor(page)
+            page.hint = "Лист ${index + 1}"
+            pageEditors.add(page)
+            pageContainer.addView(page, pageLayoutParams())
+        }
+        editor = pageEditors.first()
+    }
 
     private fun cutText() {
         val start = editor.selectionStart.coerceAtLeast(0)
@@ -242,8 +304,8 @@ class MainActivity : Activity() {
                     val result = runCatching { readDocument(uri) }
                     runOnUiThread {
                         if (result.isSuccess) {
-                            editor.setText(result.getOrNull())
-                            status.text = "$currentName открыт. Исправляй текст, затем нажми «СОХРАНИТЬ»."
+                            setDocumentPages(result.getOrNull().orEmpty())
+                            status.text = "$currentName открыт. Документ разделён на листы. Исправляй текст и сохраняй копию."
                         } else {
                             status.text = "Не удалось открыть файл: ${result.exceptionOrNull()?.message}"
                         }
@@ -309,7 +371,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Открой DOCX перед сохранением", Toast.LENGTH_SHORT).show()
             return
         }
-        pendingSaveText = editor.text.toString()
+        pendingSaveText = pageEditors.joinToString("\n") { it.text.toString() }
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
