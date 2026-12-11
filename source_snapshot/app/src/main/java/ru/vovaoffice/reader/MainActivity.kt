@@ -16,6 +16,11 @@ import android.widget.TextView
 import android.widget.Toast
 import android.graphics.Typeface
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.apache.poi.ss.usermodel.WorkbookFactory
@@ -34,7 +39,46 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildUi()
+        showSplash()
+    }
+
+    private fun showSplash() {
+        val splash = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setBackgroundColor(Color.rgb(12, 24, 48))
+        }
+        val mark = TextView(this).apply {
+            text = "VO"
+            gravity = android.view.Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 42f
+            typeface = Typeface.DEFAULT_BOLD
+            setBackgroundColor(Color.rgb(34, 91, 160))
+            elevation = dp(8).toFloat()
+        }
+        splash.addView(mark, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
+            bottomMargin = dp(22)
+        })
+        val name = TextView(this).apply {
+            text = "ВОВА ОФИС"
+            setTextColor(Color.WHITE)
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.12f
+            gravity = android.view.Gravity.CENTER
+        }
+        splash.addView(name)
+        val tagline = TextView(this).apply {
+            text = "Работа с документами"
+            setTextColor(Color.rgb(160, 190, 225))
+            textSize = 14f
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        splash.addView(tagline)
+        setContentView(splash)
+        Handler(Looper.getMainLooper()).postDelayed({ buildUi() }, 1400)
     }
 
     private fun buildUi() {
@@ -94,12 +138,12 @@ class MainActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, dp(8), 0, dp(8))
         }
-        editor = EditText(this).apply {
+        editor = PageEditText(this).apply {
             setTextColor(Color.rgb(25, 35, 50))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(34), dp(42), dp(34), dp(42))
             gravity = android.view.Gravity.TOP or android.view.Gravity.START
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.TRANSPARENT)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -108,6 +152,8 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
+            setBackgroundColor(Color.rgb(231, 235, 242))
+            clipToPadding = false
             addView(editor, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         root.addView(title)
@@ -117,6 +163,29 @@ class MainActivity : Activity() {
         root.addView(status)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    private inner class PageEditText(context: Context) : EditText(context) {
+        private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(215, 221, 230) }
+
+        override fun onDraw(canvas: Canvas) {
+            val pageWidth = (width - paddingLeft - paddingRight + dp(68)).coerceAtLeast(dp(240)).toFloat()
+            val pageHeight = pageWidth * 1.4142f
+            val gap = dp(18).toFloat()
+            val left = dp(8).toFloat()
+            val right = width - dp(8).toFloat()
+            val total = (height + pageHeight + gap).toInt()
+            canvas.drawColor(Color.rgb(231, 235, 242))
+            var top = 0f
+            while (top < total) {
+                val rect = RectF(left + dp(2), top + dp(2), right, top + pageHeight)
+                canvas.drawRoundRect(RectF(rect.left + dp(2), rect.top + dp(3), rect.right + dp(2), rect.bottom + dp(3)), dp(2).toFloat(), dp(2).toFloat(), shadowPaint)
+                canvas.drawRect(rect, pagePaint)
+                top += pageHeight + gap
+            }
+            super.onDraw(canvas)
+        }
     }
 
     private fun copyText() {
