@@ -16,9 +16,6 @@ import android.widget.TextView
 import android.widget.Toast
 import android.graphics.Typeface
 import android.graphics.Color
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -138,12 +135,12 @@ class MainActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, dp(8), 0, dp(8))
         }
-        editor = PageEditText(this).apply {
+        editor = EditText(this).apply {
             setTextColor(Color.rgb(25, 35, 50))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setPadding(dp(34), dp(42), dp(34), dp(42))
             gravity = android.view.Gravity.TOP or android.view.Gravity.START
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(Color.WHITE)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -165,28 +162,6 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private inner class PageEditText(context: Context) : EditText(context) {
-        private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(215, 221, 230) }
-
-        override fun onDraw(canvas: Canvas) {
-            val pageWidth = (width - paddingLeft - paddingRight + dp(68)).coerceAtLeast(dp(240)).toFloat()
-            val pageHeight = pageWidth * 1.4142f
-            val gap = dp(18).toFloat()
-            val left = dp(8).toFloat()
-            val right = width - dp(8).toFloat()
-            val total = (height + pageHeight + gap).toInt()
-            canvas.drawColor(Color.rgb(231, 235, 242))
-            var top = 0f
-            while (top < total) {
-                val rect = RectF(left + dp(2), top + dp(2), right, top + pageHeight)
-                canvas.drawRoundRect(RectF(rect.left + dp(2), rect.top + dp(3), rect.right + dp(2), rect.bottom + dp(3)), dp(2).toFloat(), dp(2).toFloat(), shadowPaint)
-                canvas.drawRect(rect, pagePaint)
-                top += pageHeight + gap
-            }
-            super.onDraw(canvas)
-        }
-    }
 
     private fun copyText() {
         val selected = editor.text.subSequence(editor.selectionStart.coerceAtLeast(0), editor.selectionEnd.coerceAtLeast(0)).toString()
