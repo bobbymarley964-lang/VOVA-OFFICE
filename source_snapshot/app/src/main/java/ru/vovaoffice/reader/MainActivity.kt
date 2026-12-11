@@ -40,6 +40,10 @@ class MainActivity : Activity() {
     private var pageZoom = 1f
     private var pageBaseHeight = 0
     private var pageScaleDetector: ScaleGestureDetector? = null
+    private var panDownX = 0f
+    private var panDownY = 0f
+    private var panStartTranslationX = 0f
+    private var isPanningPage = false
     private var currentUri: Uri? = null
     private var currentName: String = ""
     private var currentType: String = ""
@@ -410,6 +414,35 @@ class MainActivity : Activity() {
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
         pageScaleDetector?.onTouchEvent(event)
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                panDownX = event.rawX
+                panDownY = event.rawY
+                panStartTranslationX = if (::pageContainer.isInitialized) pageContainer.translationX else 0f
+                isPanningPage = false
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (::pageContainer.isInitialized && pageZoom > 1.01f && event.pointerCount == 1) {
+                    val dx = event.rawX - panDownX
+                    val dy = event.rawY - panDownY
+                    if (!isPanningPage && kotlin.math.abs(dx) > dp(8) &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f) {
+                        isPanningPage = true
+                    }
+                    if (isPanningPage) {
+                        val viewportWidth = (pageContainer.parent as? ViewGroup)?.width ?: pageContainer.width
+                        val maxPan = viewportWidth * (pageZoom - 1f) / 2f
+                        pageContainer.translationX = (panStartTranslationX + dx).coerceIn(-maxPan, maxPan)
+                        return true
+                    }
+                }
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                val wasPanning = isPanningPage
+                isPanningPage = false
+                if (wasPanning) return true
+            }
+        }
         return super.dispatchTouchEvent(event)
     }
 
@@ -433,45 +466,6 @@ class MainActivity : Activity() {
             }
         })
 
-        // At enlarged zoom, a one-finger horizontal drag pans the page left/right.
-        // Vertical movement remains available to the ScrollView for moving through pages.
-        var downX = 0f
-        var downY = 0f
-        var startTranslationX = 0f
-        var draggingHorizontally = false
-        scroll.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    downY = event.y
-                    startTranslationX = pageContainer.translationX
-                    draggingHorizontally = false
-                    false
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    if (pageZoom > 1.01f && event.pointerCount == 1) {
-                        val dx = event.x - downX
-                        val dy = event.y - downY
-                        if (!draggingHorizontally && kotlin.math.abs(dx) > dp(8) &&
-                            kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f) {
-                            draggingHorizontally = true
-                        }
-                        if (draggingHorizontally) {
-                            val maxPan = scroll.width * (pageZoom - 1f) / 2f
-                            pageContainer.translationX = (startTranslationX + dx)
-                                .coerceIn(-maxPan, maxPan)
-                            true
-                        } else false
-                    } else false
-                }
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                    val wasDragging = draggingHorizontally
-                    draggingHorizontally = false
-                    wasDragging
-                }
-                else -> false
-            }
-        }
     }
     private fun cutText() {
         val start = editor.selectionStart.coerceAtLeast(0)
