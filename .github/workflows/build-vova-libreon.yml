@@ -43,12 +43,12 @@ jobs:
           APK_URL="https://github.com/jainiakhil/Libreon/releases/download/v1.0.1/Libreon-1.0.1-arm64-v8a.apk"
           curl --fail --location --retry 3 "$APK_URL" -o "$RUNNER_TEMP/libreon-runtime.apk"
           mkdir -p "$RUNNER_TEMP/libreon-extracted"
-          unzip -q "$RUNNER_TEMP/libreon-runtime.apk" 'lib/arm64-v8a/*' 'assets/unpack/*' -d "$RUNNER_TEMP/libreon-extracted"
+          unzip -q "$RUNNER_TEMP/libreon-runtime.apk" 'lib/arm64-v8a/*' 'assets/*' -d "$RUNNER_TEMP/libreon-extracted"
           test -f "$RUNNER_TEMP/libreon-extracted/lib/arm64-v8a/libandroidapp.so"
           mkdir -p "$RUNNER_TEMP/Libreon/third_party/lok/jniLibs/arm64-v8a"
           mkdir -p "$RUNNER_TEMP/Libreon/third_party/lok/assets"
           cp -a "$RUNNER_TEMP/libreon-extracted/lib/arm64-v8a/." "$RUNNER_TEMP/Libreon/third_party/lok/jniLibs/arm64-v8a/"
-          cp -a "$RUNNER_TEMP/libreon-extracted/assets/unpack" "$RUNNER_TEMP/Libreon/third_party/lok/assets/unpack"
+          cp -a "$RUNNER_TEMP/libreon-extracted/assets/." "$RUNNER_TEMP/Libreon/third_party/lok/assets/"
 
       - name: Prepare PDFium and VOVA branding
         run: |
