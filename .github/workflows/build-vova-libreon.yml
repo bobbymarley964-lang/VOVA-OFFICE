@@ -1,0 +1,81 @@
+name: Build VOVA OFFICE with offline LibreOffice engine
+
+on:
+  push:
+    branches:
+      - offline-libreoffice-engine
+    paths:
+      - ".github/workflows/build-vova-libreon.yml"
+      - "scripts/prepare-libreon.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout VOVA OFFICE build scripts
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          yes | sdkmanager --licenses
+
+      - name: Get Libreon source
+        run: |
+          git clone --depth 1 --branch v1.0.1 https://github.com/jainiakhil/Libreon.git "$RUNNER_TEMP/Libreon"
+
+      - name: Download matching offline Office engine runtime
+        run: |
+          APK_URL="https://github.com/jainiakhil/Libreon/releases/download/v1.0.1/Libreon-1.0.1-arm64-v8a.apk"
+          curl --fail --location --retry 3 "$APK_URL" -o "$RUNNER_TEMP/libreon-runtime.apk"
+          mkdir -p "$RUNNER_TEMP/libreon-extracted"
+          unzip -q "$RUNNER_TEMP/libreon-runtime.apk" 'lib/arm64-v8a/*' 'assets/unpack/*' -d "$RUNNER_TEMP/libreon-extracted"
+          test -f "$RUNNER_TEMP/libreon-extracted/lib/arm64-v8a/libandroidapp.so"
+          mkdir -p "$RUNNER_TEMP/Libreon/third_party/lok/jniLibs/arm64-v8a"
+          mkdir -p "$RUNNER_TEMP/Libreon/third_party/lok/assets"
+          cp -a "$RUNNER_TEMP/libreon-extracted/lib/arm64-v8a/." "$RUNNER_TEMP/Libreon/third_party/lok/jniLibs/arm64-v8a/"
+          cp -a "$RUNNER_TEMP/libreon-extracted/assets/unpack" "$RUNNER_TEMP/Libreon/third_party/lok/assets/unpack"
+
+      - name: Prepare PDFium and VOVA branding
+        run: |
+          bash scripts/prepare-libreon.py "$RUNNER_TEMP/Libreon"
+          cd "$RUNNER_TEMP/Libreon"
+          bash scripts/fetch-pdfium.sh
+
+      - name: Build and run unit tests
+        working-directory: ${{ runner.temp }}/Libreon
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Verify APK and offline manifest
+        working-directory: ${{ runner.temp }}/Libreon
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -n "$APK"
+          mkdir -p "$RUNNER_TEMP/apk-check"
+          unzip -p "$APK" AndroidManifest.xml > "$RUNNER_TEMP/apk-check/manifest.bin"
+          echo "APK ready: $APK"
+          ls -lh "$APK"
+
+      - name: Upload VOVA OFFICE APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vova-Office-Fold7-LibreOffice
+          path: ${{ runner.temp }}/Libreon/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
