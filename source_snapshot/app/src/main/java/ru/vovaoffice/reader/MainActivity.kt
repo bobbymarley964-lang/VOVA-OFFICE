@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.ViewGroup
+import android.view.ScaleGestureDetector
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -28,6 +29,9 @@ class MainActivity : Activity() {
     private lateinit var editor: EditText
     private lateinit var status: TextView
     private val pickCode = 701
+    private val saveCode = 702
+    private var pendingSaveText: String = ""
+    private var zoomTextSize = 16f
     private var currentUri: Uri? = null
     private var currentName: String = ""
     private var currentType: String = ""
@@ -114,18 +118,31 @@ class MainActivity : Activity() {
             }
         }
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val cut = Button(this).apply {
+            text = "✂"
+            contentDescription = "Вырезать"
+            textSize = 22f
+            setOnClickListener { cutText() }
+        }
         val copy = Button(this).apply {
-            text = "КОПИРОВАТЬ"
+            text = "▢"
+            contentDescription = "Копировать"
+            textSize = 22f
             setOnClickListener { copyText() }
         }
         val paste = Button(this).apply {
-            text = "ВСТАВИТЬ"
+            text = "▤"
+            contentDescription = "Вставить"
+            textSize = 22f
             setOnClickListener { pasteText() }
         }
         val save = Button(this).apply {
-            text = "СОХРАНИТЬ"
+            text = "💾"
+            contentDescription = "Сохранить копию"
+            textSize = 20f
             setOnClickListener { saveDocument() }
         }
+        actions.addView(cut, LinearLayout.LayoutParams(0, dp(48), 1f))
         actions.addView(copy, LinearLayout.LayoutParams(0, dp(48), 1f))
         actions.addView(paste, LinearLayout.LayoutParams(0, dp(48), 1f))
         actions.addView(save, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -147,6 +164,17 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = true
             setText("Текст документа появится здесь.\n\nНажми «ОТКРЫТЬ ФАЙЛ», чтобы начать.")
         }
+        val zoomDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                zoomTextSize = (zoomTextSize * detector.scaleFactor).coerceIn(11f, 32f)
+                editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, zoomTextSize)
+                return true
+            }
+        })
+        editor.setOnTouchListener { _, event ->
+            zoomDetector.onTouchEvent(event)
+            false
+        }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(Color.rgb(231, 235, 242))
@@ -162,6 +190,19 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+
+    private fun cutText() {
+        val start = editor.selectionStart.coerceAtLeast(0)
+        val end = editor.selectionEnd.coerceAtLeast(0)
+        if (start == end) {
+            Toast.makeText(this, "Сначала выдели фрагмент текста", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Вова Офис", editor.text.subSequence(minOf(start, end), maxOf(start, end))))
+        editor.text.delete(minOf(start, end), maxOf(start, end))
+        Toast.makeText(this, "Фрагмент вырезан", Toast.LENGTH_SHORT).show()
+    }
 
     private fun copyText() {
         val selected = editor.text.subSequence(editor.selectionStart.coerceAtLeast(0), editor.selectionEnd.coerceAtLeast(0)).toString()
@@ -210,6 +251,22 @@ class MainActivity : Activity() {
                 }.start()
             }
         }
+        if (requestCode == saveCode && resultCode == Activity.RESULT_OK) {
+            val target = data?.data
+            if (target != null) {
+                status.text = "Сохраняю исправленную копию…"
+                val textToSave = pendingSaveText
+                Thread {
+                    val result = runCatching { writeEditedCopy(target, textToSave) }
+                    runOnUiThread {
+                        if (result.isSuccess) {
+                            status.text = "Исправленная копия сохранена. Исходный файл не изменён."
+                            Toast.makeText(this, "Копия сохранена", Toast.LENGTH_LONG).show()
+                        } else status.text = "Ошибка сохранения: " + result.exceptionOrNull()?.message
+                    }
+                }.start()
+            }
+        }
     }
 
     private fun readDocument(uri: Uri): String {
@@ -248,35 +305,26 @@ class MainActivity : Activity() {
     }
 
     private fun saveDocument() {
-        val uri = currentUri
-        if (uri == null) {
-            Toast.makeText(this, "Сначала открой документ", Toast.LENGTH_SHORT).show()
+        if (currentUri == null || currentType != "docx") {
+            Toast.makeText(this, "Открой DOCX перед сохранением", Toast.LENGTH_SHORT).show()
             return
         }
-        if (currentType == "doc") {
-            Toast.makeText(this, "Сохрани DOC как DOCX, чтобы редактировать его здесь", Toast.LENGTH_LONG).show()
-            return
+        pendingSaveText = editor.text.toString()
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            putExtra(Intent.EXTRA_TITLE, (currentName.substringBeforeLast('.', currentName).ifBlank { "Документ" }) + "_исправленный.docx")
         }
-        status.text = "Сохраняю изменения…"
-        val text = editor.text.toString()
-        Thread {
-            val result = runCatching {
-                when (currentType) {
-                    "docx" -> saveWord(uri, text)
-                    "xlsx", "xls" -> saveExcel(uri, text)
-                    else -> throw IllegalArgumentException("Этот формат пока не поддерживается для сохранения")
-                }
-            }
-            runOnUiThread {
-                if (result.isSuccess) {
-                    status.text = "Изменения сохранены в $currentName."
-                    Toast.makeText(this, "Файл сохранён", Toast.LENGTH_SHORT).show()
-                } else {
-                    status.text = "Ошибка сохранения: ${result.exceptionOrNull()?.message}"
-                    Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_LONG).show()
-                }
-            }
-        }.start()
+        startActivityForResult(intent, saveCode)
+    }
+
+    private fun writeEditedCopy(uri: Uri, text: String) {
+        val document = XWPFDocument()
+        try {
+            text.split("\n").forEach { line -> document.createParagraph().createRun().setText(line) }
+            val output = contentResolver.openOutputStream(uri, "wt") ?: throw IllegalArgumentException("Не удалось создать файл")
+            output.use { document.write(it) }
+        } finally { document.close() }
     }
 
     private fun saveWord(uri: Uri, text: String) {
