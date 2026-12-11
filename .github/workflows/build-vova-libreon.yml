@@ -52,7 +52,7 @@ jobs:
 
       - name: Prepare PDFium and VOVA branding
         run: |
-          bash scripts/prepare-libreon.py "$RUNNER_TEMP/Libreon"
+          python3 scripts/prepare-libreon.py "$RUNNER_TEMP/Libreon"
           cd "$RUNNER_TEMP/Libreon"
           bash scripts/fetch-pdfium.sh
 
