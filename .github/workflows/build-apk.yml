@@ -35,6 +35,7 @@ jobs:
       - name: Extract project and fix Java Kotlin versions
         run: |
           unzip VOVA_OFFICE_FOLD7_CLOUD_BUILD.zip
+          cp -R source_snapshot/app/src/. VOVA_OFFICE_FOLD7_CLOUD/app/src/
           python3 - <<'PY'
           from pathlib import Path
           p = Path("VOVA_OFFICE_FOLD7_CLOUD/app/build.gradle")
