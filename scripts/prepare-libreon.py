@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare the upstream Libreon source for a VOVA OFFICE arm64 build.
+This patch is intentionally applied during CI to keep upstream license notices intact.
 
 The upstream release APK is used only as a source of the matching prebuilt
 LibreOfficeKit runtime (native libraries + unpack assets). App code is built
