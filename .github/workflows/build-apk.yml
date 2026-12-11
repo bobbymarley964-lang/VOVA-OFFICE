@@ -8,7 +8,7 @@ name: Build Vova Office APK
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -54,6 +54,10 @@ jobs:
           )
           p.write_text(s)
 
+          # Publish an inspectable copy of the extracted Android source for development.
+          from shutil import copytree
+          copytree("VOVA_OFFICE_FOLD7_CLOUD/app/src", "source_snapshot/app/src", dirs_exist_ok=True)
+
           # Correct Kotlin Java interop for TextRange.text.
           import re
           for kt in Path("VOVA_OFFICE_FOLD7_CLOUD").rglob("*.kt"):
@@ -63,6 +67,17 @@ jobs:
           PY
           cd VOVA_OFFICE_FOLD7_CLOUD
           gradle assembleDebug
+
+
+      - name: Save extracted source snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source_snapshot
+          if ! git diff --cached --quiet; then
+            git commit -m "Add extracted Android source snapshot"
+            git push
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
