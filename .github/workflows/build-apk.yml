@@ -32,9 +32,28 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
+      - name: Extract project and fix Java Kotlin versions
         run: |
           unzip VOVA_OFFICE_FOLD7_CLOUD_BUILD.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("VOVA_OFFICE_FOLD7_CLOUD/app/build.gradle")
+          s = p.read_text()
+          s = s.replace(
+              "android {",
+              """android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          """,
+              1
+          )
+          p.write_text(s)
+          PY
           cd VOVA_OFFICE_FOLD7_CLOUD
           gradle assembleDebug
 
