@@ -5,7 +5,6 @@ name: Build Vova Office APK
   push:
     branches:
       - main
-      - offline-libreoffice-engine
   workflow_dispatch:
 
 permissions:
