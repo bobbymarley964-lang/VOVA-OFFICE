@@ -130,4 +130,4 @@ private fun SakhalinSplash() {
     text = text.replace(marker, splash + marker, 1)
     activity.write_text(text)
 
-print("Prepared VOVA OFFICE source overlay.")
+print("Prepared VOVA OFFICE source overlay for offline build.")
