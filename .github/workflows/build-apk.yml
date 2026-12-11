@@ -58,7 +58,7 @@ jobs:
           import re
           for kt in Path("VOVA_OFFICE_FOLD7_CLOUD").rglob("*.kt"):
               source = kt.read_text()
-              source = re.sub(r'\\bdocument\\.range\\.text\\b(?!\\s*\\()', 'document.range.text()', source)
+              source = re.sub(r'\bdocument\.range\.text\b(?!\s*\()', 'document.range.text()', source)
               kt.write_text(source)
           PY
           cd VOVA_OFFICE_FOLD7_CLOUD
