@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private var zoomTextSize = 16f
     private var pageZoom = 1f
     private var pageBaseHeight = 0
+    private var pageScaleDetector: ScaleGestureDetector? = null
     private var currentUri: Uri? = null
     private var currentName: String = ""
     private var currentType: String = ""
@@ -288,7 +289,8 @@ class MainActivity : Activity() {
             .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY)
             .build()
         val contentHeight = dp(650 - 84)
-        val linesPerPage = (contentHeight / layout.lineHeight.coerceAtLeast(1)).coerceAtLeast(1)
+        val lineStep = if (layout.lineCount > 0) (layout.getLineBottom(0) - layout.getLineTop(0)).coerceAtLeast(1) else dp(20)
+        val linesPerPage = (contentHeight / lineStep).coerceAtLeast(1)
         val pages = mutableListOf<String>()
         var start = 0
         var line = 0
@@ -319,9 +321,14 @@ class MainActivity : Activity() {
         pageContainer.requestLayout()
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        pageScaleDetector?.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
     private fun installPageZoom(scroll: ScrollView) {
         pageBaseHeight = 0
-        val detector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        pageScaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 pageZoom = (pageZoom * detector.scaleFactor).coerceIn(0.65f, 2.2f)
                 pageContainer.scaleX = pageZoom
@@ -338,7 +345,7 @@ class MainActivity : Activity() {
             }
         })
         scroll.setOnTouchListener { _, event ->
-            detector.onTouchEvent(event)
+            pageScaleDetector?.onTouchEvent(event)
             event.pointerCount > 1
         }
     }
