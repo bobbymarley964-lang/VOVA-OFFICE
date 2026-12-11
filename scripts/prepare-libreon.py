@@ -18,6 +18,10 @@ text = text.replace('versionName = "1.0.1"', 'versionName = "1.0.0-vova"')
 text = text.replace('include("arm64-v8a", "x86_64")', 'include("arm64-v8a")')
 app_gradle.write_text(text)
 
+pdf_gradle = root / "engine-pdf/build.gradle.kts"
+pdf_text = pdf_gradle.read_text().replace('abiFilters += listOf("arm64-v8a", "x86_64")', 'abiFilters += listOf("arm64-v8a")')
+pdf_gradle.write_text(pdf_text)
+
 strings = root / "app/src/main/res/values/strings.xml"
 text = strings.read_text().replace("<string name=\"app_name\">Libreon</string>", "<string name=\"app_name\">ВОВА ОФИС</string>")
 text = text.replace("<string name=\"app_tagline\">Work freely</string>", "<string name=\"app_tagline\">Документы • полностью офлайн</string>")
@@ -35,11 +39,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
